@@ -48,6 +48,7 @@ textarea{display:block;width:100%;margin:8px 0 12px;padding:14px;background:var(
 /* תרגול */
 .track{height:12px;border-radius:9px;background:var(--line);overflow:hidden;margin:14px 0 10px}
 .track i{display:block;height:100%;width:0;background:var(--front);border-radius:9px;transition:width .4s cubic-bezier(.3,1.6,.5,1)}
+.stage{font-size:20px;font-weight:800;text-align:center;margin:14px 0 0}
 .score{display:flex;justify-content:space-between;font-weight:700}
 .pile{position:relative;flex:1;min-height:300px;max-height:460px;width:100%;max-width:440px;margin:26px auto 30px;perspective:1400px}
 .under{position:absolute;inset:0;border-radius:28px;background:var(--under);border:2px solid var(--bg)}
@@ -88,7 +89,9 @@ mark{background:none;color:var(--front);font-weight:800}
 
 /* סיום */
 .end{margin:auto;text-align:center;width:100%}
-.big{font-size:clamp(80px,26vw,150px);line-height:1;font-weight:800;animation:pop .7s cubic-bezier(.3,1.7,.5,1)}
+.big{font-size:clamp(56px,18vw,120px);line-height:1;font-weight:800;animation:pop .7s cubic-bezier(.3,1.7,.5,1)}
+.rounds{list-style:none;padding:0;margin:0 auto 24px;max-width:480px}
+.rounds li{display:flex;align-items:center;gap:12px;white-space:nowrap}.rounds b{min-width:6.5em;text-align:end}.rounds .track{flex:1;margin:10px 0}
 .end .bar{justify-content:center}
 .missed{list-style:none;padding:0;margin:0 auto 24px;max-width:480px;text-align:start}
 .missed li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:2px solid var(--line);overflow-wrap:anywhere}
@@ -259,11 +262,11 @@ function edit(deck) {
   if (!deck) paste.focus();
 }
 
-function study(deck, list, swap = false) {
-  let queue = [...list], i = 0, past = [], card;
+function study(deck, list, swap = false, run = newRun(list.length)) {
+  let queue = mixed(list), i = 0, past = [], card;
   app.innerHTML = `<div class="bar"><button class="plain" id="back">חזרה</button><span class="grow"></span>
       <button class="plain" id="mix">ערבוב</button><button class="plain" id="swap">החלפת צד</button><button class="plain" id="undo">ביטול צעד</button></div>
-    <div class="track"><i></i></div>
+    <p class="stage"></p><div class="track"><i></i></div>
     <div class="score"><span id="y"></span><span id="pos"></span><span id="n"></span></div>
     <div class="pile"><div class="under b"></div><div class="under a"></div></div>
     <div class="answers"><button class="yes">ידעתי</button><button class="no">לא ידעתי</button></div>`;
@@ -272,6 +275,7 @@ function study(deck, list, swap = false) {
   function show(from = 0) {
     const c = queue[i], known = past.filter(p => p.ok).length, left = queue.length - i;
     $('.track i').style.width = i / queue.length * 100 + '%';
+    $('.stage').textContent = stage(run, known);
     $('#y').textContent = `ידעתי: ${known}`;
     $('#n').textContent = `לא ידעתי: ${past.length - known}`;
     $('#pos').textContent = `${i + 1} מתוך ${queue.length}`;
@@ -312,9 +316,9 @@ function study(deck, list, swap = false) {
       { transform: `translate(${dir * (innerWidth / 2 + 420)}px,-50px) rotate(${dir * 38}deg)` }],
       { duration: 420, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' }).onfinish = () => old.remove();
     if (i < queue.length) { show(); if (focused) card.focus(); }
-    else { onKey = null; $('.answers').inert = true; $('.track i').style.width = '100%';
-      const here = pile; setTimeout(() => { if (here.isConnected) finish(queue.filter((c, n) => !past[n].ok), queue.length,
-        list => study(deck, list || deck.cards, swap)); }, calm ? 0 : 450); }
+    else { onKey = null; $('.stage').textContent = stage(run, past.filter(p => p.ok).length); $('.answers').inert = true; $('.track i').style.width = '100%';
+      const here = pile; setTimeout(() => { if (here.isConnected) finish(queue.filter((c, n) => !past[n].ok), run,
+        list => study(deck, list || deck.cards, swap, list ? run : undefined)); }, calm ? 0 : 450); }
   }
 
   function drag(el) {
@@ -369,13 +373,29 @@ function study(deck, list, swap = false) {
   show();
 }
 
-function finish(missed, total, again) {
+// סבבים: כל סבב מתרגל רק את מה שעוד לא הצליח, עד שכל המילים הצליחו
+const newRun = total => ({ total, done: 0, log: [] });
+const stage = (run, now) => `סבב ${run.log.length + 1}: הצלחתם ${run.done + now} מתוך ${run.total}`;
+let lastOrder = [];
+// סדר חדש בכל פעם, שונה מהסדר הקודם של אותן מילים
+function mixed(list) {
+  const before = lastOrder.filter(c => list.includes(c));
+  let next = shuffle(list);
+  for (let n = 0; n < 20 && list.length > 1 && next.every((c, k) => c === (before.length === list.length ? before : list)[k]); n++) next = shuffle(list);
+  return lastOrder = next;
+}
+
+function finish(missed, run, again) {
   onKey = null;
-  const good = total - missed.length;
-  app.innerHTML = `<div class="end"><div class="big">${Math.round(good / total * 100)}%</div>
-    <h1>${missed.length ? 'סיימתם את הסיבוב' : 'ידעתם הכול'}</h1><p>ידעתם ${good} מתוך ${total}.</p>
+  run.done = run.total - missed.length;
+  run.log.push(run.done);
+  const rounds = run.log.length;
+  app.innerHTML = `<div class="end"><div class="big" dir="ltr">${run.done}/${run.total}</div>
+    <h1>${missed.length ? `סיימתם את סבב ${rounds}` : 'הצלחתם את כל המילים!'}</h1>
+    <p>${missed.length ? `נשארו עוד ${wordCount(missed.length)}`.replace('נשארו עוד מילה', 'נשארה עוד מילה') + '.' : `זה לקח לכם ${rounds === 1 ? 'סבב אחד' : rounds === 2 ? 'שני סבבים' : `${rounds} סבבים`}.`}</p>
+    <ol class="rounds">${run.log.map((n, k) => `<li><span>סבב ${k + 1}</span><div class="track"><i style="width:${n / run.total * 100}%"></i></div><b>${n} מתוך ${run.total}</b></li>`).join('')}</ol>
     ${missed.length ? `<ul class="missed">${missed.map(c => `<li><b dir="auto">${esc(c.w)}</b><span dir="auto">${esc(c.t)}</span></li>`).join('')}</ul>` : ''}
-    <div class="bar">${missed.length ? '<button class="main" id="again">תרגול מה שלא ידעתי</button>' : ''}
+    <div class="bar">${missed.length ? `<button class="main" id="again">לסבב ${rounds + 1}</button>` : ''}
     <button id="all">כל הרשימה מחדש</button><button class="plain" id="back">לכל הרשימות</button></div></div>`;
   if (missed.length) on('#again', () => again(missed));
   on('#all', () => again(null));
@@ -573,14 +593,15 @@ async function machine(text) {
   return he;
 }
 
-async function sentences(deck, only = null) {
+async function sentences(deck, only = null, run = null) {
   onKey = null;
   app.innerHTML = `<div class="bar"><button class="plain" id="back">חזרה</button></div>
     <div class="end"><h1>מכין משפטים</h1><p role="status">רק רגע.</p><div class="track"><i></i></div></div>`;
   on('#back', home);
   const here = $('.end');
   const words = deck.cards.map(c => ({ c, word: english(c) })).filter(x => x.word);
-  const todo = shuffle(only ? words.filter(x => only.includes(x.c)) : words);
+  const pool = only ? words.filter(x => only.includes(x.c)) : words;
+  const todo = mixed(pool.map(x => x.c)).map(c => pool.find(x => x.c === c));
   // קודם מילים שהמשפטים שלהן כבר כאן, כדי להתחיל מיד
   const local = x => Object.hasOwn(BANK, keyOf(x.word)) || Object.hasOwn(found, keyOf(x.word));
   todo.sort((a, b) => local(b) - local(a));
@@ -589,7 +610,7 @@ async function sentences(deck, only = null) {
   let started = false;
   const start = () => {
     if (started || !here.isConnected) return;
-    if (feed.ready.length) { started = true; quiz(deck, feed, words); }
+    if (feed.ready.length) { started = true; quiz(deck, feed, words, only, run); }
     else if (!feed.left) here.innerHTML = `<h1>אין כאן משפטים</h1><p>${feed.offline
       ? 'לא הצלחתי להביא משפטים. בדקו את החיבור לאינטרנט ונסו שוב.' : 'לא נמצאו משפטים למילים האלה.'}</p>`;
   };
@@ -613,18 +634,22 @@ async function sentences(deck, only = null) {
   worker();
 }
 
-function quiz(deck, feed, words) {
+function quiz(deck, feed, words, only, run) {
   const queue = feed.ready;
   let i = 0, missed = [], picked = false, waiting = false;
   app.innerHTML = `<div class="bar"><button class="plain" id="back">חזרה</button><span class="grow"></span><button class="plain" id="hint">רמז</button></div>
-    <div class="track"><i></i></div><div class="score"><span id="y"></span><span id="pos"></span><span id="n"></span></div>
+    <p class="stage"></p><div class="track"><i></i></div><div class="score"><span id="y"></span><span id="pos"></span><span id="n"></span></div>
     <p class="skip" hidden></p>
     <div class="ask"></div>`;
   on('#back', home);
   feed.view = $('.ask');
+  const right = () => i + (picked ? 1 : 0) - missed.length;
   const count = () => {
     const total = queue.length + feed.left;
     $('.track i').style.width = i / total * 100 + '%';
+    $('.stage').textContent = stage(run || newRun(total), right());
+    $('#y').textContent = `נכון: ${right()}`;
+    $('#n').textContent = `טעויות: ${missed.length}`;
     $('#pos').textContent = `${Math.min(i + 1, total)} מתוך ${total}`;
     $('.skip').hidden = !feed.skipped;
     $('.skip').textContent = `${feed.skipped === 1 ? 'למילה אחת' : `ל־${feed.skipped} מילים`} לא נמצא משפט, ולכן ${feed.skipped === 1 ? 'היא לא' : 'הן לא'} בתרגול הזה.`;
@@ -634,7 +659,12 @@ function quiz(deck, feed, words) {
     else if (feed.left) {
       waiting = true; onKey = null; count(); $('#hint').disabled = true;
       $('.ask').innerHTML = '<p class="line" role="status">מביא עוד משפטים</p>';
-    } else finish(missed, queue.length, list => sentences(deck, list));
+    } else {
+      run ||= newRun(queue.length);
+      // מילה שהמשפט שלה לא נטען בסבב חוזר עדיין לא הצליחה
+      const left = only ? only.filter(c => missed.includes(c) || !queue.some(x => x.c === c)) : missed;
+      finish(left, run, list => sentences(deck, list, list && run));
+    }
   };
   feed.changed = () => {
     if (!feed.view.isConnected) return;
@@ -667,8 +697,6 @@ function quiz(deck, feed, words) {
     }).slice(0, 3);
     const options = shuffle([x, ...others]);
     count();
-    $('#y').textContent = `נכון: ${i - missed.length}`;
-    $('#n').textContent = `טעויות: ${missed.length}`;
     $('#hint').disabled = false;
     $('.ask').innerHTML = `<p class="line" dir="ltr" lang="en">${esc(x.cut[0])}<span class="gap" aria-label="מילה חסרה">&nbsp;</span>${esc(x.cut[2])}</p>
       <div class="opts" dir="ltr">${options.map(o => `<button lang="en">${esc(o.word)}</button>`).join('')}</div>
@@ -685,12 +713,13 @@ function quiz(deck, feed, words) {
       const gap = $('.gap');
       gap.textContent = x.cut[1]; gap.removeAttribute('aria-label'); gap.classList.add('full');
       $('.msg').innerHTML = `${ok ? 'נכון!' : 'לא הפעם.'} <b dir="ltr">${esc(x.word)}</b>: <span dir="auto">${esc(x.word && x.c.w.includes(x.word) ? x.c.t : x.c.w)}</span>`;
+      count();
       translate(x);
       $('#hint').disabled = true;
       $('#next').hidden = false; $('#next').focus();
     };
     buttons.forEach((b, n) => b.onclick = () => choose(n));
-    on('#next', () => { i++; advance(); });
+    on('#next', () => { i++; picked = false; advance(); });
     onKey = e => { if (/^[1-4]$/.test(e.key)) choose(e.key - 1); };
   }
   on('#hint', () => {
