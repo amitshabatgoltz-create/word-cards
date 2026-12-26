@@ -18,7 +18,7 @@ main{max-width:760px;min-height:100%;margin:auto;padding:24px 16px 40px;display:
 h1{font-size:clamp(34px,8vw,50px);line-height:1.05;font-weight:800;margin:12px 0 8px}
 h2{font-size:22px;line-height:1.2;margin:0}
 p{margin:0 0 20px}
-button,input{font:inherit;color:inherit}
+button,input,textarea{font:inherit;color:inherit}
 button{min-height:48px;padding:8px 20px;border:2px solid var(--ink);border-radius:14px;background:transparent;font-weight:700;cursor:pointer;transition:transform .15s}
 button:active{transform:scale(.94)}
 button:disabled{opacity:.35;cursor:default}
@@ -39,6 +39,9 @@ button.plain{border-color:transparent;padding-inline:8px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;margin-bottom:8px;animation:rise .25s backwards}
 .row input{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
 .row button{padding:0;border:0;font-size:24px;min-height:44px}
+label{font-weight:700}
+textarea{display:block;width:100%;margin:8px 0 12px;padding:14px;background:var(--card);border:2px solid var(--front);border-radius:16px;resize:vertical}
+.heads:has(+#rows:empty){display:none}
 .heads{font-weight:700;margin-bottom:4px}
 .msg{min-height:1.5em;font-weight:500;margin:10px 0}
 
@@ -116,10 +119,44 @@ function home() {
   app.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => edit(decks[b.dataset.edit]));
 }
 
-// מפצל שורה מודבקת: טאב, סימן שווה, נקודתיים, פסיק או מקף עם רווחים
-function split(line) {
-  const m = line.match(/^(.+?)(?:\t+|\s+[-–—]\s+|\s*[=:;,]\s*)(.+)$/);
-  return m ? [m[1].trim(), m[2].trim()] : [line.trim(), ''];
+// מזהה לבד מילה ותרגום בטקסט מודבק
+const script = c => /[\u0590-\u05ff]/.test(c) ? 'he' : /\p{L}/u.test(c) ? 'other' : '';
+function runs(line) {
+  const out = [];
+  let last = '';
+  for (const c of line) {
+    const now = script(c);
+    if (!out.length || (now && last && now !== last)) out.push('');
+    out[out.length - 1] += c;
+    if (now) last = now;
+  }
+  return out.map(x => {
+    x = x.replace(/^[\s\-–—=:;,|/]+|[\s\-–—=:;,|/(]+$/g, '');
+    return x.includes(')') && !x.includes('(') ? x.replace(')', '').trim() : x;
+  });
+}
+function parse(text) {
+  // רשימה ממוספרת שהודבקה כשורה אחת
+  if (/^\s*\d+\s*[.)]/.test(text)) text = text.replace(/\s+(?=\d+[.)]\s)/g, '\n');
+  const lines = text.split(/\r?\n/).map(l => l.replace(/^\s*(?:\d+\s*[.)]|[•*·-])\s+/, '').trim()).filter(Boolean);
+  const pairs = lines.flatMap(l => {
+    const parts = runs(l);
+    if (!l.includes('\t') && parts.length >= 4 && parts.length % 2 === 0)
+      return parts.flatMap((p, i) => i % 2 ? [] : [[p, parts[i + 1]]]);
+    const m = l.match(/^(.+?)\s*\t\s*(.+)$/) || l.match(/^(.+?)(?:\s+[-–—]\s+|\s*=\s*)(.+)$/);
+    if (m) return [[m[1].trim(), m[2].trim()]];
+    if (parts.length === 2) return [parts];
+    const n = l.match(/^(.+?)\s*[:;,]\s*(.+)$/);
+    return [n ? [n[1], n[2]] : [l, '']];
+  });
+  // מילה ותרגום בשורות נפרדות: לסירוגין, או כל המילים ואחריהן כל התרגומים
+  if (pairs.length > 1 && pairs.length % 2 === 0 && pairs.every(p => !p[1])) {
+    const w = pairs.map(p => p[0]), half = w.length / 2;
+    const kind = w.map(x => script([...x].find(script) || ''));
+    const blocks = kind[0] !== kind[half] && kind.every((k, i) => k === kind[i < half ? 0 : half]);
+    return Array.from({ length: half }, (_, i) => blocks ? [w[i], w[i + half]] : [w[i * 2], w[i * 2 + 1]]);
+  }
+  return pairs;
 }
 
 function edit(deck) {
@@ -127,11 +164,13 @@ function edit(deck) {
   app.innerHTML = `<div class="bar"><button class="plain" id="back">ביטול</button><span class="grow"></span>
       ${deck ? '<button class="plain" id="del">מחיקת הרשימה</button>' : ''}</div>
     <h1>${deck ? 'עריכת רשימה' : 'רשימה חדשה'}</h1>
-    <p>אפשר גם להדביק רשימה שלמה, שורה לכל מילה, למשל: apple - תפוח</p>
-    <input class="name" id="name" aria-label="שם הרשימה" placeholder="שם הרשימה" dir="auto" value="${esc(deck?.name ?? '')}">
-    <div class="row heads"><span>מילה</span><span>תרגום</span></div><div id="rows"></div>
+        <input class="name" id="name" aria-label="שם הרשימה" placeholder="שם הרשימה" dir="auto" value="${esc(deck?.name ?? '')}">
+    <label for="paste">הדביקו כאן את כל הרשימה, מילים ותרגומים ביחד</label>
+    <textarea id="paste" rows="7" dir="auto" placeholder="apple תפוח&#10;dog - כלב"></textarea>
+    <button id="turn">הפיכה לכרטיסיות</button>
     <div class="msg" role="status"></div>
-    <div class="bar"><button id="add">הוספת מילה</button><button class="main" id="save">שמירת הרשימה</button></div>`;
+    <div class="row heads"><span>מילה</span><span>תרגום</span></div><div id="rows"></div>
+    <div class="bar"><button id="add">הוספת מילה ידנית</button><button class="main" id="save">שמירת הרשימה</button></div>`;
   const rows = $('#rows');
 
   const add = (w = '', t = '', card = null, before = null) => {
@@ -141,7 +180,7 @@ function edit(deck) {
     r.innerHTML = `<input aria-label="מילה" dir="auto" autocapitalize="off"><input aria-label="תרגום" dir="auto"><button aria-label="הסרת המילה">×</button>`;
     const [a, b] = r.querySelectorAll('input');
     a.value = w; b.value = t;
-    r.querySelector('button').onclick = () => { r.remove(); if (!rows.children.length) add(); };
+    r.querySelector('button').onclick = () => { r.remove(); };
     a.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); b.focus(); } };
     b.onkeydown = e => {
       if (e.key !== 'Enter' || e.isComposing) return;
@@ -149,19 +188,29 @@ function edit(deck) {
       (r.nextElementSibling || add()).querySelector('input').focus();
     };
     r.onpaste = e => {
-      const lines = e.clipboardData.getData('text').split(/\r?\n/).filter(x => x.trim());
-      if (lines.length < 2 && !lines[0]?.includes('\t')) return;
+      const text = e.clipboardData.getData('text');
+      if (!/[\n\t]/.test(text.trim())) return;
       e.preventDefault();
-      lines.forEach(l => add(...split(l), null, r));
+      fill(text, r);
       if (!a.value && !b.value) r.remove();
-      $('.msg').textContent = `נוספו ${wordCount(lines.length)}.`;
     };
     rows.insertBefore(r, before);
     return r;
   };
 
+  function fill(text, before = null) {
+    const pairs = parse(text);
+    if (!pairs.length) return;
+    pairs.forEach(p => add(...p, null, before));
+    const bad = pairs.filter(p => !p[1]).length;
+    $('.msg').textContent = `נוספו ${wordCount(pairs.length)}.` + (bad ? ` ב־${bad} מהן לא זוהה תרגום, השלימו אותו למטה.` : ' בדקו למטה ושמרו.');
+  }
+  const paste = $('#paste');
+  const turn = () => { fill(paste.value); paste.value = ''; };
+  paste.addEventListener('paste', () => setTimeout(turn));
+  on('#turn', turn);
+
   (deck?.cards ?? []).forEach(c => add(c.w, c.t, c));
-  if (!deck) for (let i = 0; i < 4; i++) add();
   on('#add', () => add().querySelector('input').focus());
   on('#back', home);
   if (deck) on('#del', e => {
@@ -169,6 +218,7 @@ function edit(deck) {
     decks = decks.filter(d => d !== deck); save(); home();
   });
   on('#save', () => {
+    if (paste.value.trim()) turn();
     const cards = [];
     for (const r of rows.children) {
       const [w, t] = [...r.querySelectorAll('input')].map(i => i.value.trim());
@@ -181,12 +231,12 @@ function edit(deck) {
       const same = r.card && r.card.w === w && r.card.t === t;
       cards.push({ w, t, k: same ? r.card.k : undefined });
     }
-    if (!cards.length) { $('.msg').textContent = 'כתבו לפחות מילה אחת ותרגום.'; return; }
+    if (!cards.length) { $('.msg').textContent = 'הדביקו רשימה או הוסיפו מילה אחת לפחות.'; return; }
     const name = $('#name').value.trim() || 'רשימה ללא שם';
     if (deck) Object.assign(deck, { name, cards }); else decks.unshift({ id: newId(), name, cards });
     save(); home();
   });
-  if (!deck) $('#name').focus();
+  if (!deck) paste.focus();
 }
 
 function study(deck, list, swap = false) {
