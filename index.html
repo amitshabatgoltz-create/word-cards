@@ -79,6 +79,9 @@ textarea{display:block;width:100%;margin:8px 0 12px;padding:14px;background:var(
 .opts .good{background:var(--front);border-color:var(--front);color:#fff;opacity:1}
 .opts .bad{background:var(--ink);color:var(--bg);opacity:1;text-decoration:line-through;animation:shake .4s}
 .ask .msg{text-align:center;font-size:19px;margin:18px 0}
+.full-he{background:var(--card);border-radius:16px;padding:14px 18px;margin:0 0 18px;text-align:center;font-size:19px;animation:rise .4s backwards}
+.full-he[hidden]{display:none}.full-he small{display:block;font-size:14px;margin-top:4px}
+mark{background:none;color:var(--front);font-weight:800}
 #next{display:block;margin:auto;min-width:200px}#next[hidden]{display:none}
 .credit{font-size:14px;text-align:center;margin:24px 0 0}.credit a{color:inherit}
 @keyframes shake{25%{transform:translateX(-9px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
@@ -381,35 +384,140 @@ function finish(missed, total, again) {
 }
 
 // ---- השלמת משפטים ----
+// משפט ותרגום. הכוכביות מסמנות את המילה מהרשימה
 const BANK = {
-  "accurate": ["My watch is very accurate. It always shows the right time.","The map is not accurate, so we got lost.","Your answer is accurate. There are no mistakes in it."],
-  "achievement": ["Winning first place was a great achievement for our team.","Learning to swim was a big achievement for my little brother.","She got 100 on the test. What an achievement!"],
-  "afford": ["I can't afford this phone. It is too expensive.","We don't have enough money, so we can't afford a big house.","He saved money all year, and now he can afford a new bike."],
-  "alter": ["These pants are too long. Can you alter them for me?","It started to rain, so we had to alter our plans.","You can't alter the past, but you can learn from it."],
-  "be responsible for": ["If you want a dog, you must be responsible for feeding it.","Dana will be responsible for the music at the party.","Who will be responsible for cleaning the classroom today?"],
-  "behave": ["Please behave nicely when we visit Grandma.","The children did not behave well, so the teacher was angry.","You must behave quietly in the library."],
-  "condition": ["My bike is old, but it is in good condition.","You can go to the party on one condition: come home before ten.","The doctor said that the sick man's condition is better today."],
-  "convince": ["I want a cat, but I can't convince my mom to say yes.","He tried to convince me that his story was true.","How can I convince you to come with us to the beach?"],
-  "director": ["The director told the actors where to stand.","My uncle is a film director. He makes movies.","The director of the movie chose a new actor."],
-  "doubt": ["I have no doubt that you will pass the test. You studied a lot!","She is always honest, so I don't doubt her words.","If you are in doubt, ask the teacher for help."],
-  "emotional": ["The end of the movie was very emotional, and I cried.","Saying goodbye to my best friend was an emotional moment.","My mom gets emotional when she looks at my baby pictures."],
-  "encourage": ["My parents encourage me to read more books.","We shout and clap to encourage our team.","Good friends encourage you when things are hard."],
-  "expert": ["My brother is a computer expert. He can fix any computer.","She knows everything about sharks. She is a real expert.","Ask an expert if you don't know how to fix it."],
-  "get along with": ["I get along with my sister. We almost never fight.","He is friendly, so it is easy to get along with him.","Do you get along with the new kids in your class?"],
-  "invent": ["I want to invent a robot that does my homework.","Who was the first person to invent the telephone?","Scientists try to invent new things that help people."],
-  "make up": ["They had a fight, but they always make up the next day.","Let's make up a funny story about a flying dog.","Say you are sorry, and then you two can make up."],
-  "minister": ["The prime minister is the leader of the government.","The minister of education visited our school.","The health minister spoke about hospitals on TV."],
-  "operate": ["Do you know how to operate this washing machine?","Press the green button to operate the machine.","It is easy to operate this camera. Just press here."],
-  "significant": ["There is a significant difference between 10 and 1,000.","Your English is much better! You made significant progress.","The day I was born was a significant day for my parents."],
-  "tax": ["People who work pay tax to the government.","The government uses tax money to build roads and schools.","The price is higher because it includes tax."],
-  "butterfly": ["A beautiful butterfly is sitting on the flower.","The butterfly has blue wings.","The caterpillar became a butterfly."],
-  "journey": ["It was a long journey from Israel to Australia.","We were tired after the long journey by train.","They took food and water for their journey in the desert."],
-  "brave": ["The brave girl jumped into the water to save the dog.","You were very brave at the dentist. You didn't cry!","Firefighters are brave people. They go into burning houses."],
-  "whisper": ["Please whisper. The baby is sleeping.","We must whisper in the library.","She came close to whisper a secret in my ear."],
-  "curious": ["My cat is curious. It looks inside every box.","I am curious. What is in this bag?","Curious children ask a lot of questions."],
-  "thunder": ["We saw the lightning, and then we heard the thunder.","My dog is afraid of the loud noise of thunder.","There was rain and thunder all night."]
+  "accurate": [
+    ["My watch is very accurate. It always shows the right time.", "השעון שלי *מדויק* מאוד. הוא תמיד מראה את השעה הנכונה."],
+    ["The map is not accurate, so we got lost.", "המפה לא *מדויקת*, ולכן הלכנו לאיבוד."],
+    ["Your answer is accurate. There are no mistakes in it.", "התשובה שלך *מדויקת*. אין בה טעויות."]
+  ],
+  "achievement": [
+    ["Winning first place was a great achievement for our team.", "הזכייה במקום הראשון הייתה *הישג* גדול לקבוצה שלנו."],
+    ["Learning to swim was a big achievement for my little brother.", "ללמוד לשחות היה *הישג* גדול לאח הקטן שלי."],
+    ["She got 100 on the test. What an achievement!", "היא קיבלה 100 במבחן. איזה *הישג*!"]
+  ],
+  "afford": [
+    ["I can't afford this phone. It is too expensive.", "אני לא יכול *להרשות לעצמי* את הטלפון הזה. הוא יקר מדי."],
+    ["We don't have enough money, so we can't afford a big house.", "אין לנו מספיק כסף, ולכן אנחנו לא יכולים *להרשות לעצמנו* בית גדול."],
+    ["He saved money all year, and now he can afford a new bike.", "הוא חסך כסף כל השנה, ועכשיו הוא יכול *להרשות לעצמו* אופניים חדשים."]
+  ],
+  "alter": [
+    ["These pants are too long. Can you alter them for me?", "המכנסיים האלה ארוכים מדי. אפשר *לשנות* (לתקן) לי אותם?"],
+    ["It started to rain, so we had to alter our plans.", "התחיל לרדת גשם, ולכן היינו צריכים *לשנות* את התוכניות שלנו."],
+    ["You can't alter the past, but you can learn from it.", "אי אפשר *לשנות* את העבר, אבל אפשר ללמוד ממנו."]
+  ],
+  "be responsible for": [
+    ["If you want a dog, you must be responsible for feeding it.", "אם רוצים כלב, צריך *להיות אחראים על* האכלה שלו."],
+    ["Dana will be responsible for the music at the party.", "דנה *תהיה אחראית על* המוזיקה במסיבה."],
+    ["Who will be responsible for cleaning the classroom today?", "מי *יהיה אחראי על* ניקוי הכיתה היום?"]
+  ],
+  "behave": [
+    ["Please behave nicely when we visit Grandma.", "בבקשה *תתנהגו* יפה כשנבקר את סבתא."],
+    ["The children did not behave well, so the teacher was angry.", "הילדים לא *התנהגו* יפה, ולכן המורה כעסה."],
+    ["You must behave quietly in the library.", "חייבים *להתנהג* בשקט בספרייה."]
+  ],
+  "condition": [
+    ["My bike is old, but it is in good condition.", "האופניים שלי ישנים, אבל הם *במצב* טוב."],
+    ["You can go to the party on one condition: come home before ten.", "אפשר ללכת למסיבה *בתנאי* אחד: לחזור הביתה לפני עשר."],
+    ["The doctor said that the sick man's condition is better today.", "הרופא אמר ש*מצבו* של האיש החולה טוב יותר היום."]
+  ],
+  "convince": [
+    ["I want a cat, but I can't convince my mom to say yes.", "אני רוצה חתול, אבל אני לא מצליח *לשכנע* את אמא שלי להסכים."],
+    ["He tried to convince me that his story was true.", "הוא ניסה *לשכנע* אותי שהסיפור שלו אמיתי."],
+    ["How can I convince you to come with us to the beach?", "איך אפשר *לשכנע* אותך לבוא איתנו לים?"]
+  ],
+  "director": [
+    ["The director told the actors where to stand.", "*הבמאי* אמר לשחקנים איפה לעמוד."],
+    ["My uncle is a film director. He makes movies.", "הדוד שלי הוא *במאי* קולנוע. הוא עושה סרטים."],
+    ["The director of the movie chose a new actor.", "*הבמאי* של הסרט בחר שחקן חדש."]
+  ],
+  "doubt": [
+    ["I have no doubt that you will pass the test. You studied a lot!", "אין לי *ספק* שתעברו את המבחן. למדתם הרבה!"],
+    ["She is always honest, so I don't doubt her words.", "היא תמיד כנה, ולכן אני לא *מטיל ספק* במילים שלה."],
+    ["If you are in doubt, ask the teacher for help.", "אם יש לכם *ספק*, בקשו עזרה מהמורה."]
+  ],
+  "emotional": [
+    ["The end of the movie was very emotional, and I cried.", "סוף הסרט היה מאוד *מרגש*, ובכיתי."],
+    ["Saying goodbye to my best friend was an emotional moment.", "הפרידה מהחבר הכי טוב שלי הייתה רגע *מרגש*."],
+    ["My mom gets emotional when she looks at my baby pictures.", "אמא שלי *מתרגשת* כשהיא מסתכלת על תמונות שלי כתינוק."]
+  ],
+  "encourage": [
+    ["My parents encourage me to read more books.", "ההורים שלי *מעודדים* אותי לקרוא יותר ספרים."],
+    ["We shout and clap to encourage our team.", "אנחנו צועקים ומוחאים כפיים כדי *לעודד* את הקבוצה שלנו."],
+    ["Good friends encourage you when things are hard.", "חברים טובים *מעודדים* אותך כשקשה."]
+  ],
+  "expert": [
+    ["My brother is a computer expert. He can fix any computer.", "אח שלי הוא *מומחה* למחשבים. הוא יכול לתקן כל מחשב."],
+    ["She knows everything about sharks. She is a real expert.", "היא יודעת הכול על כרישים. היא *מומחית* אמיתית."],
+    ["Ask an expert if you don't know how to fix it.", "תשאלו *מומחה* אם אתם לא יודעים איך לתקן את זה."]
+  ],
+  "get along with": [
+    ["I get along with my sister. We almost never fight.", "אני *מסתדר עם* אחותי. אנחנו כמעט אף פעם לא רבים."],
+    ["He is friendly, so it is easy to get along with him.", "הוא חברותי, ולכן קל *להסתדר איתו*."],
+    ["Do you get along with the new kids in your class?", "אתם *מסתדרים עם* הילדים החדשים בכיתה שלכם?"]
+  ],
+  "invent": [
+    ["I want to invent a robot that does my homework.", "אני רוצה *להמציא* רובוט שיעשה בשבילי שיעורי בית."],
+    ["Who was the first person to invent the telephone?", "מי היה האדם הראשון *שהמציא* את הטלפון?"],
+    ["Scientists try to invent new things that help people.", "מדענים מנסים *להמציא* דברים חדשים שעוזרים לאנשים."]
+  ],
+  "make up": [
+    ["They had a fight, but they always make up the next day.", "הם רבו, אבל הם תמיד *מתפייסים* למחרת."],
+    ["Let's make up a funny story about a flying dog.", "בואו *נמציא* סיפור מצחיק על כלב מעופף."],
+    ["Say you are sorry, and then you two can make up.", "תבקשו סליחה, ואז שניכם תוכלו *להתפייס*."]
+  ],
+  "minister": [
+    ["The prime minister is the leader of the government.", "*ראש הממשלה* הוא המנהיג של הממשלה."],
+    ["The minister of education visited our school.", "*שר* החינוך ביקר בבית הספר שלנו."],
+    ["The health minister spoke about hospitals on TV.", "*שר* הבריאות דיבר בטלוויזיה על בתי חולים."]
+  ],
+  "operate": [
+    ["Do you know how to operate this washing machine?", "אתם יודעים איך *להפעיל* את מכונת הכביסה הזאת?"],
+    ["Press the green button to operate the machine.", "לחצו על הכפתור הירוק כדי *להפעיל* את המכונה."],
+    ["It is easy to operate this camera. Just press here.", "קל *להפעיל* את המצלמה הזאת. פשוט לוחצים כאן."]
+  ],
+  "significant": [
+    ["There is a significant difference between 10 and 1,000.", "יש הבדל *משמעותי* בין 10 ל־1,000."],
+    ["Your English is much better! You made significant progress.", "האנגלית שלך הרבה יותר טובה! התקדמת בצורה *משמעותית*."],
+    ["The day I was born was a significant day for my parents.", "היום שבו נולדתי היה יום *משמעותי* להורים שלי."]
+  ],
+  "tax": [
+    ["People who work pay tax to the government.", "אנשים שעובדים משלמים *מס* לממשלה."],
+    ["The government uses tax money to build roads and schools.", "הממשלה משתמשת בכספי *המס* כדי לבנות כבישים ובתי ספר."],
+    ["The price is higher because it includes tax.", "המחיר גבוה יותר כי הוא כולל *מס*."]
+  ],
+  "butterfly": [
+    ["A beautiful butterfly is sitting on the flower.", "*פרפר* יפה יושב על הפרח."],
+    ["The butterfly has blue wings.", "ל*פרפר* יש כנפיים כחולות."],
+    ["The caterpillar became a butterfly.", "הזחל הפך ל*פרפר*."]
+  ],
+  "journey": [
+    ["It was a long journey from Israel to Australia.", "זה היה *מסע* ארוך מישראל לאוסטרליה."],
+    ["We were tired after the long journey by train.", "היינו עייפים אחרי *המסע* הארוך ברכבת."],
+    ["They took food and water for their journey in the desert.", "הם לקחו אוכל ומים ל*מסע* שלהם במדבר."]
+  ],
+  "brave": [
+    ["The brave girl jumped into the water to save the dog.", "הילדה *האמיצה* קפצה למים כדי להציל את הכלב."],
+    ["You were very brave at the dentist. You didn't cry!", "היית *אמיץ* מאוד אצל רופא השיניים. לא בכית!"],
+    ["Firefighters are brave people. They go into burning houses.", "כבאים הם אנשים *אמיצים*. הם נכנסים לבתים בוערים."]
+  ],
+  "whisper": [
+    ["Please whisper. The baby is sleeping.", "בבקשה *תלחשו*. התינוק ישן."],
+    ["We must whisper in the library.", "חייבים *ללחוש* בספרייה."],
+    ["She came close to whisper a secret in my ear.", "היא התקרבה כדי *ללחוש* לי סוד באוזן."]
+  ],
+  "curious": [
+    ["My cat is curious. It looks inside every box.", "החתול שלי *סקרן*. הוא מסתכל לתוך כל קופסה."],
+    ["I am curious. What is in this bag?", "אני *סקרן*. מה יש בתיק הזה?"],
+    ["Curious children ask a lot of questions.", "ילדים *סקרנים* שואלים הרבה שאלות."]
+  ],
+  "thunder": [
+    ["We saw the lightning, and then we heard the thunder.", "ראינו את הברק, ואז שמענו את *הרעם*."],
+    ["My dog is afraid of the loud noise of thunder.", "הכלב שלי מפחד מהרעש החזק של *הרעם*."],
+    ["There was rain and thunder all night.", "היו גשם *ורעמים* כל הלילה."]
+  ]
 };
-const FOUND_KEY = 'word-cards-sentences-v2';
+const FOUND_KEY = 'word-cards-sentences-v3';
 let found = {};
 try { found = JSON.parse(localStorage.getItem(FOUND_KEY)) || {}; } catch {}
 const UNFIT = /\b(sex\w*|rap(e|ed|ist)|kill\w*|murder\w*|suicid\w*|naked|nude|porn\w*|drunk|drugs?|fuck\w*|shit\w*|bitch\w*|whore\w*|damn|hell|nazis?|hitler|penis|vagina|breasts?|terroris\w*)\b/i;
@@ -432,20 +540,37 @@ function cut(text, key) {
   return [text.slice(0, at), m[2], text.slice(at + m[2].length)];
 }
 async function lookup(key) {
-  if (Object.hasOwn(BANK, key)) return BANK[key].map(text => ({ text }));
+  if (Object.hasOwn(BANK, key)) return BANK[key].map(([text, he]) => ({ text, he }));
   if (Object.hasOwn(found, key)) return found[key];
+  // קודם משפטים שיש להם תרגום לעברית, ורק אם אין, משפטים בלי תרגום
+  let list = await search(key, { 'trans:lang': 'heb', 'showtrans:lang': 'heb' });
+  if (!list.length) list = await search(key, {});
+  found[key] = list;
+  try { localStorage.setItem(FOUND_KEY, JSON.stringify(found)); } catch {}
+  return list;
+}
+async function getJson(url) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
   try {
-    const q = new URLSearchParams({ lang: 'eng', q: '="' + key.replace(/"/g, '') + '"', word_count: '7-10', sort: 'relevance', limit: '60' });
-    const res = await fetch('https://api.tatoeba.org/unstable/sentences?' + q, { signal: stop.signal });
+    const res = await fetch(url, { signal: stop.signal });
     if (!res.ok) throw Error(res.status);
-    const list = (await res.json()).data
-      .filter(x => !x.is_unapproved && !UNFIT.test(x.text) && !/["“”]|[.!?]\s/.test(x.text) && cut(x.text, key) && !cut(cut(x.text, key)[2], key))
-      .slice(0, 12).map(x => ({ text: x.text, id: Number(x.id) }));
-    found[key] = list;
-    try { localStorage.setItem(FOUND_KEY, JSON.stringify(found)); } catch {}
-    return list;
+    return await res.json();
   } finally { clearTimeout(timer); }
+}
+async function search(key, more) {
+  const q = new URLSearchParams({ lang: 'eng', q: '="' + key.replace(/"/g, '') + '"', word_count: '7-10', sort: 'relevance', limit: '60', ...more });
+  return (await getJson('https://api.tatoeba.org/unstable/sentences?' + q)).data
+    .filter(x => !x.is_unapproved && !UNFIT.test(x.text) && !/["“”]|[.!?]\s/.test(x.text) && cut(x.text, key) && !cut(cut(x.text, key)[2], key))
+    .slice(0, 12).map(x => {
+      const all = (x.translations || []).filter(t => t.lang === 'heb' && !t.is_unapproved);
+      return { text: x.text, id: Number(x.id), he: (all.find(t => t.is_direct) || all[0])?.text };
+    });
+}
+async function machine(text) {
+  const res = await getJson('https://api.mymemory.translated.net/get?' + new URLSearchParams({ q: text, langpair: 'en|he' }));
+  const he = res.responseData?.translatedText;
+  if (Number(res.responseStatus) !== 200 || !/[\u0590-\u05ff]/.test(he)) throw Error('no translation');
+  return he;
 }
 
 async function sentences(deck, only = null) {
@@ -476,7 +601,7 @@ async function sentences(deck, only = null) {
       const x = todo[next++], key = keyOf(x.word);
       try {
         const list = await lookup(key);
-        if (list.length) { const pick = shuffle(list)[0]; feed.ready.push({ ...x, id: pick.id, cut: cut(pick.text, key) }); }
+        if (list.length) { const pick = shuffle(list)[0]; feed.ready.push({ ...x, id: pick.id, text: pick.text, he: pick.he, cut: cut(pick.text, key) }); }
         else feed.skipped++;
       } catch { feed.offline++; feed.skipped++; }
       feed.left--;
@@ -517,6 +642,19 @@ function quiz(deck, feed, words) {
   };
   const meanings = c => c.t.split(/[/,;]/).map(x => x.replace(/\([^)]*\)/g, '').trim().toLowerCase()).filter(Boolean);
 
+  // התרגום של המשפט כולו, אחרי כל תשובה
+  async function translate(x) {
+    const box = $('.full-he');
+    const put = (he, auto) => {
+      box.innerHTML = `<span>${esc(he).replace(/\*([^*]+)\*/g, '<mark>$1</mark>')}</span>${auto ? '<small>תרגום אוטומטי</small>' : ''}`;
+    };
+    box.hidden = false;
+    if (x.he) return put(x.he, x.auto);
+    box.textContent = 'מתרגם את המשפט';
+    try { x.he = await machine(x.text); x.auto = true; if (box.isConnected) put(x.he, true); }
+    catch { box.textContent = 'לא הצלחתי להביא תרגום למשפט הזה.'; }
+  }
+
   function show() {
     picked = false;
     const x = queue[i], mine = meanings(x.c);
@@ -534,8 +672,8 @@ function quiz(deck, feed, words) {
     $('#hint').disabled = false;
     $('.ask').innerHTML = `<p class="line" dir="ltr" lang="en">${esc(x.cut[0])}<span class="gap" aria-label="מילה חסרה">&nbsp;</span>${esc(x.cut[2])}</p>
       <div class="opts" dir="ltr">${options.map(o => `<button lang="en">${esc(o.word)}</button>`).join('')}</div>
-      <div class="msg" role="status"></div><button class="main" id="next" hidden>המשך</button>
-      ${x.id ? `<p class="credit"><a href="https://tatoeba.org/en/sentences/show/${x.id}" target="_blank" rel="noopener">המשפט מ־Tatoeba</a>, ברישיון CC BY 2.0 FR</p>` : ''}`;
+      <div class="msg" role="status"></div><div class="full-he" role="status" hidden></div><button class="main" id="next" hidden>המשך</button>
+      ${x.id ? `<p class="credit"><a href="https://tatoeba.org/en/sentences/show/${x.id}" target="_blank" rel="noopener">${x.he ? "המשפט והתרגום" : "המשפט"} מ־Tatoeba</a>, ברישיון CC BY 2.0 FR</p>` : ''}`;
     const buttons = [...app.querySelectorAll('.opts button')];
     const choose = n => {
       if (picked || !options[n]) return;
@@ -547,6 +685,7 @@ function quiz(deck, feed, words) {
       const gap = $('.gap');
       gap.textContent = x.cut[1]; gap.removeAttribute('aria-label'); gap.classList.add('full');
       $('.msg').innerHTML = `${ok ? 'נכון!' : 'לא הפעם.'} <b dir="ltr">${esc(x.word)}</b>: <span dir="auto">${esc(x.word && x.c.w.includes(x.word) ? x.c.t : x.c.w)}</span>`;
+      translate(x);
       $('#hint').disabled = true;
       $('#next').hidden = false; $('#next').focus();
     };
