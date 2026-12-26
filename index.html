@@ -92,6 +92,10 @@ mark{background:none;color:var(--front);font-weight:800}
 .big{font-size:clamp(56px,18vw,120px);line-height:1;font-weight:800;animation:pop .7s cubic-bezier(.3,1.7,.5,1)}
 .rounds{list-style:none;padding:0;margin:0 auto 24px;max-width:480px}
 .rounds li{display:flex;align-items:center;gap:12px;white-space:nowrap}.rounds b{min-width:6.5em;text-align:end}.rounds .track{flex:1;margin:10px 0}
+.top{color:var(--front);font-weight:800;font-size:20px}
+.tries{margin-top:28px}.tries ol{list-style:none;padding:0;margin:0}
+.tries li{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:12px 0;border-bottom:2px solid var(--line)}
+.tries li>:nth-child(even){text-align:end}.tries .is-top b{color:var(--front)}
 .end .bar{justify-content:center}
 .missed{list-style:none;padding:0;margin:0 auto 24px;max-width:480px;text-align:start}
 .missed li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:2px solid var(--line);overflow-wrap:anywhere}
@@ -133,12 +137,13 @@ function home() {
       const done = d.cards.filter(c => c.k).length;
       return `<section class="deck" style="animation-delay:${Math.min(i, 8) * 60}ms"><h2 dir="auto">${esc(d.name)}</h2>
         <p>${wordCount(d.cards.length)}${done ? `, ${done} כבר ידועות` : ''}</p>
-        <div class="bar"><button class="main" data-go="${i}">תרגול</button><button data-fill="${i}">השלמת משפטים</button><button class="plain" data-edit="${i}">עריכה</button></div></section>`;
+        <div class="bar"><button class="main" data-go="${i}">תרגול</button><button data-fill="${i}">השלמת משפטים</button><button class="plain" data-log="${i}">השיאים שלי</button><button class="plain" data-edit="${i}">עריכה</button></div></section>`;
     }).join('') || '<p>עדיין אין רשימות. צרו את הראשונה.</p>'}</div>
     <div><button class="main" id="new">רשימה חדשה</button></div>`;
   on('#new', () => edit(null));
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const d = decks[b.dataset.go]; study(d, d.cards); });
   app.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => sentences(decks[b.dataset.fill]));
+  app.querySelectorAll('[data-log]').forEach(b => b.onclick = () => history(decks[b.dataset.log]));
   app.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => edit(decks[b.dataset.edit]));
 }
 
@@ -262,7 +267,8 @@ function edit(deck) {
   if (!deck) paste.focus();
 }
 
-function study(deck, list, swap = false, run = newRun(list.length)) {
+function study(deck, list, swap = false, run = newRun(list.length, deck, 'cards')) {
+  run.start = Date.now();
   let queue = mixed(list), i = 0, past = [], card;
   app.innerHTML = `<div class="bar"><button class="plain" id="back">חזרה</button><span class="grow"></span>
       <button class="plain" id="mix">ערבוב</button><button class="plain" id="swap">החלפת צד</button><button class="plain" id="undo">ביטול צעד</button></div>
@@ -374,7 +380,35 @@ function study(deck, list, swap = false, run = newRun(list.length)) {
 }
 
 // סבבים: כל סבב מתרגל רק את מה שעוד לא הצליח, עד שכל המילים הצליחו
-const newRun = total => ({ total, done: 0, log: [] });
+const newRun = (total, deck, mode) => ({ total, deck, mode, done: 0, log: [], ms: 0, start: Date.now() });
+const roundsText = n => n === 1 ? 'סבב אחד' : n === 2 ? 'שני סבבים' : `${n} סבבים`;
+const timeText = ms => {
+  const sec = Math.max(1, Math.round(ms / 1000));
+  return sec === 1 ? 'שנייה אחת' : sec < 60 ? `${sec} שניות` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} דקות`;
+};
+const won = t => t.log.at(-1) === t.total;
+// השיא: הכי מעט סבבים, ובשוויון הכי מעט זמן. משווים רק ניסיונות עם אותו מספר מילים
+const best = (tries, total) => tries.filter(t => won(t) && t.total === total)
+  .reduce((a, b) => !a || b.log.length < a.log.length || (b.log.length === a.log.length && b.ms < a.ms) ? b : a, null);
+const triesOf = (deck, mode) => (deck.tries || []).filter(t => t.mode === mode);
+
+function history(deck) {
+  onKey = null;
+  const part = (mode, title) => {
+    const all = triesOf(deck, mode);
+    if (!all.length) return '';
+    const top = best(all, (all.findLast(won) || all.at(-1)).total);
+    return `<section class="tries"><h2>${title}</h2>
+      ${top ? `<p class="top">השיא שלכם: ${roundsText(top.log.length)}, ${timeText(top.ms)}</p>` : '<p>עוד אין שיא. הוא יופיע כשתצליחו את כל המילים.</p>'}
+      <ol>${all.map((t, n) => `<li${t === top ? ' class="is-top"' : ''}><b>ניסיון ${n + 1}${t === top ? ' (שיא)' : ''}</b>
+        <span>${won(t) ? roundsText(t.log.length) : `הצלחתם ${t.log.at(-1)} מתוך ${t.total}, לא הושלם`}</span>
+        <small>${new Date(t.at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${wordCount(t.total)}</small><small>${timeText(t.ms)}</small></li>`).reverse().join('')}</ol></section>`;
+  };
+  app.innerHTML = `<div class="bar"><button class="plain" id="back">חזרה</button></div><h1>השיאים שלי</h1><p dir="auto">${esc(deck.name)}</p>
+    ${part('cards', 'כרטיסים') + part('fill', 'השלמת משפטים') || '<p>עוד אין ניסיונות. סיימו סבב אחד והוא יופיע כאן.</p>'}`;
+  on('#back', home);
+}
+
 const stage = (run, now) => `סבב ${run.log.length + 1}: הצלחתם ${run.done + now} מתוך ${run.total}`;
 let lastOrder = [];
 // סדר חדש בכל פעם, שונה מהסדר הקודם של אותן מילים
@@ -389,16 +423,24 @@ function finish(missed, run, again) {
   onKey = null;
   run.done = run.total - missed.length;
   run.log.push(run.done);
-  const rounds = run.log.length;
+  const rounds = run.log.length, { deck, mode } = run;
+  run.ms += Date.now() - run.start;
+  const before = best(triesOf(deck, mode).filter(t => t !== run.saved), run.total);
+  if (!run.saved) (deck.tries ||= []).push(run.saved = { mode, at: Date.now(), total: run.total });
+  Object.assign(run.saved, { log: [...run.log], ms: run.ms });
+  save();
+  const top = best(triesOf(deck, mode), run.total);
   app.innerHTML = `<div class="end"><div class="big" dir="ltr">${run.done}/${run.total}</div>
     <h1>${missed.length ? `סיימתם את סבב ${rounds}` : 'הצלחתם את כל המילים!'}</h1>
-    <p>${missed.length ? `נשארו עוד ${wordCount(missed.length)}`.replace('נשארו עוד מילה', 'נשארה עוד מילה') + '.' : `זה לקח לכם ${rounds === 1 ? 'סבב אחד' : rounds === 2 ? 'שני סבבים' : `${rounds} סבבים`}.`}</p>
+    <p>${missed.length ? `נשארו עוד ${wordCount(missed.length)}`.replace('נשארו עוד מילה', 'נשארה עוד מילה') + '.' : `זה לקח לכם ${roundsText(rounds)}, ${timeText(run.ms)}.`}</p>
+    ${top ? `<p class="top">${top === run.saved ? (before ? 'שיא חדש!' : 'זה השיא הראשון שלכם!') : `השיא שלכם: ${roundsText(top.log.length)}, ${timeText(top.ms)}`}</p>` : ''}
     <ol class="rounds">${run.log.map((n, k) => `<li><span>סבב ${k + 1}</span><div class="track"><i style="width:${n / run.total * 100}%"></i></div><b>${n} מתוך ${run.total}</b></li>`).join('')}</ol>
     ${missed.length ? `<ul class="missed">${missed.map(c => `<li><b dir="auto">${esc(c.w)}</b><span dir="auto">${esc(c.t)}</span></li>`).join('')}</ul>` : ''}
     <div class="bar">${missed.length ? `<button class="main" id="again">לסבב ${rounds + 1}</button>` : ''}
-    <button id="all">כל הרשימה מחדש</button><button class="plain" id="back">לכל הרשימות</button></div></div>`;
+    <button id="all">כל הרשימה מחדש</button><button class="plain" id="log">השיאים שלי</button><button class="plain" id="back">לכל הרשימות</button></div></div>`;
   if (missed.length) on('#again', () => again(missed));
   on('#all', () => again(null));
+  on('#log', () => history(deck));
   on('#back', home);
   if (!missed.length) confetti();
 }
@@ -635,7 +677,7 @@ async function sentences(deck, only = null, run = null) {
 }
 
 function quiz(deck, feed, words, only, run) {
-  const queue = feed.ready;
+  const queue = feed.ready, start = Date.now();
   let i = 0, missed = [], picked = false, waiting = false;
   app.innerHTML = `<div class="bar"><button class="plain" id="back">חזרה</button><span class="grow"></span><button class="plain" id="hint">רמז</button></div>
     <p class="stage"></p><div class="track"><i></i></div><div class="score"><span id="y"></span><span id="pos"></span><span id="n"></span></div>
@@ -660,7 +702,8 @@ function quiz(deck, feed, words, only, run) {
       waiting = true; onKey = null; count(); $('#hint').disabled = true;
       $('.ask').innerHTML = '<p class="line" role="status">מביא עוד משפטים</p>';
     } else {
-      run ||= newRun(queue.length);
+      run ||= newRun(queue.length, deck, 'fill');
+      run.start = start;
       // מילה שהמשפט שלה לא נטען בסבב חוזר עדיין לא הצליחה
       const left = only ? only.filter(c => missed.includes(c) || !queue.some(x => x.c === c)) : missed;
       finish(left, run, list => sentences(deck, list, list && run));
