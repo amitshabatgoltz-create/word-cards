@@ -67,6 +67,22 @@ textarea{display:block;width:100%;margin:8px 0 12px;padding:14px;background:var(
 .answers button{flex:1;max-width:210px;min-height:60px;border:0}
 .yes{background:var(--front);color:#fff}.no{background:var(--ink);color:var(--bg)}
 
+/* השלמת משפטים */
+.ask{margin:auto 0;padding-block:20px}
+.skip{margin:12px 0 0;font-size:15px}
+.line{font-size:clamp(24px,6vw,36px);line-height:1.5;font-weight:700;text-align:center;margin:0 0 30px;overflow-wrap:anywhere;animation:rise .4s backwards}
+.gap{display:inline-block;min-width:4em;line-height:1.25;border-bottom:4px solid var(--front);color:var(--front)}
+.gap.full{min-width:0;animation:pop .45s cubic-bezier(.3,1.7,.5,1)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opts button{min-height:64px;font-size:18px;overflow-wrap:anywhere;animation:rise .4s backwards}
+.opts button:nth-child(2){animation-delay:60ms}.opts button:nth-child(3){animation-delay:120ms}.opts button:nth-child(4){animation-delay:180ms}
+.opts .good{background:var(--front);border-color:var(--front);color:#fff;opacity:1}
+.opts .bad{background:var(--ink);color:var(--bg);opacity:1;text-decoration:line-through;animation:shake .4s}
+.ask .msg{text-align:center;font-size:19px;margin:18px 0}
+#next{display:block;margin:auto;min-width:200px}#next[hidden]{display:none}
+.credit{font-size:14px;text-align:center;margin:24px 0 0}.credit a{color:inherit}
+@keyframes shake{25%{transform:translateX(-9px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+
 /* סיום */
 .end{margin:auto;text-align:center;width:100%}
 .big{font-size:clamp(80px,26vw,150px);line-height:1;font-weight:800;animation:pop .7s cubic-bezier(.3,1.7,.5,1)}
@@ -111,11 +127,12 @@ function home() {
       const done = d.cards.filter(c => c.k).length;
       return `<section class="deck" style="animation-delay:${Math.min(i, 8) * 60}ms"><h2 dir="auto">${esc(d.name)}</h2>
         <p>${wordCount(d.cards.length)}${done ? `, ${done} כבר ידועות` : ''}</p>
-        <div class="bar"><button class="main" data-go="${i}">תרגול</button><button data-edit="${i}">עריכה</button></div></section>`;
+        <div class="bar"><button class="main" data-go="${i}">תרגול</button><button data-fill="${i}">השלמת משפטים</button><button class="plain" data-edit="${i}">עריכה</button></div></section>`;
     }).join('') || '<p>עדיין אין רשימות. צרו את הראשונה.</p>'}</div>
     <div><button class="main" id="new">רשימה חדשה</button></div>`;
   on('#new', () => edit(null));
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const d = decks[b.dataset.go]; study(d, d.cards); });
+  app.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => sentences(decks[b.dataset.fill]));
   app.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => edit(decks[b.dataset.edit]));
 }
 
@@ -293,7 +310,8 @@ function study(deck, list, swap = false) {
       { duration: 420, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' }).onfinish = () => old.remove();
     if (i < queue.length) { show(); if (focused) card.focus(); }
     else { onKey = null; $('.answers').inert = true; $('.track i').style.width = '100%';
-      const here = pile; setTimeout(() => { if (here.isConnected) finish(); }, calm ? 0 : 450); }
+      const here = pile; setTimeout(() => { if (here.isConnected) finish(queue.filter((c, n) => !past[n].ok), queue.length,
+        list => study(deck, list || deck.cards, swap)); }, calm ? 0 : 450); }
   }
 
   function drag(el) {
@@ -326,19 +344,6 @@ function study(deck, list, swap = false) {
     el.onpointercancel = () => { active = false; reset(); };
   }
 
-  function finish() {
-    const missed = queue.filter((c, n) => !past[n].ok), good = queue.length - missed.length;
-    app.innerHTML = `<div class="end"><div class="big">${Math.round(good / queue.length * 100)}%</div>
-      <h1>${missed.length ? 'סיימתם את הסיבוב' : 'ידעתם הכול'}</h1><p>ידעתם ${good} מתוך ${queue.length}.</p>
-      ${missed.length ? `<ul class="missed">${missed.map(c => `<li><b dir="auto">${esc(c.w)}</b><span dir="auto">${esc(c.t)}</span></li>`).join('')}</ul>` : ''}
-      <div class="bar">${missed.length ? '<button class="main" id="again">תרגול מה שלא ידעתי</button>' : ''}
-      <button id="all">כל הרשימה מחדש</button><button class="plain" id="back">לכל הרשימות</button></div></div>`;
-    if (missed.length) on('#again', () => study(deck, missed, swap));
-    on('#all', () => study(deck, deck.cards, swap));
-    on('#back', home);
-    if (!missed.length) confetti();
-  }
-
   on('#back', home);
   on('.yes', () => answer(true)); on('.no', () => answer(false));
   on('#swap', () => { if (i < queue.length) { swap = !swap; card.remove(); show(); } });
@@ -358,6 +363,201 @@ function study(deck, list, swap = false) {
     else return;
     e.preventDefault();
   };
+  show();
+}
+
+function finish(missed, total, again) {
+  onKey = null;
+  const good = total - missed.length;
+  app.innerHTML = `<div class="end"><div class="big">${Math.round(good / total * 100)}%</div>
+    <h1>${missed.length ? 'סיימתם את הסיבוב' : 'ידעתם הכול'}</h1><p>ידעתם ${good} מתוך ${total}.</p>
+    ${missed.length ? `<ul class="missed">${missed.map(c => `<li><b dir="auto">${esc(c.w)}</b><span dir="auto">${esc(c.t)}</span></li>`).join('')}</ul>` : ''}
+    <div class="bar">${missed.length ? '<button class="main" id="again">תרגול מה שלא ידעתי</button>' : ''}
+    <button id="all">כל הרשימה מחדש</button><button class="plain" id="back">לכל הרשימות</button></div></div>`;
+  if (missed.length) on('#again', () => again(missed));
+  on('#all', () => again(null));
+  on('#back', home);
+  if (!missed.length) confetti();
+}
+
+// ---- השלמת משפטים ----
+const BANK = {
+  "accurate": ["The map was not accurate, so we got lost.","Check that the numbers are accurate before you send the report."],
+  "achievement": ["Climbing that mountain at the age of seventy was a great achievement.","Winning the science prize was her biggest achievement."],
+  "afford": ["I can't afford a new car because it costs too much money.","They saved for years so they could afford a house."],
+  "alter": ["The dress is too long, so I asked the tailor to alter it.","The storm forced the pilot to alter the route."],
+  "be responsible for": ["If you get a dog, you will be responsible for feeding it every day.","Each student will be responsible for one part of the project."],
+  "behave": ["The children promised to behave politely at their grandmother's house.","If you don't behave in class, the teacher will call your parents."],
+  "condition": ["The old car is still in good condition.","You can borrow my bike on one condition: bring it back tonight."],
+  "convince": ["I tried to convince my parents to let me go to the party.","You will need strong evidence to convince the judge."],
+  "director": ["The director told the actors to repeat the scene.","The film's director won an award for her new movie."],
+  "doubt": ["I have no doubt that our team will win tonight.","There is some doubt about whether his story is true."],
+  "emotional": ["It was an emotional moment, and everyone started to cry.","He gave an emotional speech about losing his best friend."],
+  "encourage": ["Good teachers encourage their students to ask questions.","My friends always encourage me when I want to give up."],
+  "expert": ["She is an expert on snakes and has written ten books about them.","Ask an expert to look at the painting and tell you if it is real."],
+  "get along with": ["I get along with my brother now, but we used to fight a lot.","It is hard to get along with someone who is always angry."],
+  "invent": ["Did Thomas Edison really invent the light bulb?","Engineers hope to invent a battery that never needs charging."],
+  "make up": ["After the argument, the two friends hugged and decided to make up.","He was late again, so he had to make up an excuse."],
+  "minister": ["The prime minister spoke to the nation on television.","The minister of education announced a new plan for schools."],
+  "operate": ["You need training before you can operate this machine.","This button lets you operate the camera from far away."],
+  "significant": ["There was a significant increase in prices, from ten dollars to thirty.","The discovery was significant because it changed modern medicine."],
+  "tax": ["Everyone who earns a salary has to pay income tax.","The government raised the tax on cigarettes."],
+  "butterfly": ["The caterpillar slowly turned into a beautiful butterfly.","A colorful butterfly landed on the flower."],
+  "journey": ["The journey from London to Sydney takes almost a whole day.","They packed food and water for the long journey across the desert."],
+  "brave": ["The brave firefighter ran into the burning house to save the baby.","You have to be brave to stand up to a bully."],
+  "whisper": ["Please whisper, because the baby is sleeping.","She leaned close to whisper a secret in my ear."],
+  "curious": ["The curious cat looked inside every box in the room.","I am curious to know how this magic trick works."],
+  "thunder": ["First we saw the lightning, and then we heard the thunder.","The dog hides under the bed when it hears thunder."]
+};
+const FOUND_KEY = 'word-cards-sentences-v1';
+let found = {};
+try { found = JSON.parse(localStorage.getItem(FOUND_KEY)) || {}; } catch {}
+const UNFIT = /\b(sex\w*|rap(e|ed|ist)|kill\w*|murder\w*|suicid\w*|naked|nude|porn\w*|drunk|drugs?|fuck\w*|shit\w*|bitch\w*|whore\w*|damn|hell|nazis?|hitler|penis|vagina|breasts?|terroris\w*)\b/i;
+const shuffle = list => {
+  const x = [...list];
+  for (let a = x.length - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [x[a], x[b]] = [x[b], x[a]]; }
+  return x;
+};
+// הצד האנגלי של הכרטיס, בלי סוגריים ובלי חלופות
+function english(c) {
+  const side = [c.w, c.t].find(x => /[a-z]/i.test(x) && !/[\u0590-\u05ff]/.test(x));
+  return side ? side.replace(/\([^)]*\)/g, '').split(/[/,;]/)[0].trim() : '';
+}
+const keyOf = word => word.toLowerCase().replace(/^to\s+/, '').replace(/\s+/g, ' ');
+// מחזיר [לפני, המילה, אחרי] או null
+function cut(text, key) {
+  const m = text.match(new RegExp('(^|[^\\p{L}\\p{N}])(' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\p{L}\\p{N}])', 'iu'));
+  if (!m) return null;
+  const at = m.index + m[1].length;
+  return [text.slice(0, at), m[2], text.slice(at + m[2].length)];
+}
+async function lookup(key) {
+  if (Object.hasOwn(BANK, key)) return BANK[key].map(text => ({ text }));
+  if (Object.hasOwn(found, key)) return found[key];
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+  try {
+    const q = new URLSearchParams({ lang: 'eng', q: '="' + key.replace(/"/g, '') + '"', word_count: '9-14', sort: 'relevance', limit: '60' });
+    const res = await fetch('https://api.tatoeba.org/unstable/sentences?' + q, { signal: stop.signal });
+    if (!res.ok) throw Error(res.status);
+    const list = (await res.json()).data
+      .filter(x => !x.is_unapproved && !UNFIT.test(x.text) && !/["“”]|[.!?]\s/.test(x.text) && cut(x.text, key) && !cut(cut(x.text, key)[2], key))
+      .slice(0, 12).map(x => ({ text: x.text, id: Number(x.id) }));
+    found[key] = list;
+    try { localStorage.setItem(FOUND_KEY, JSON.stringify(found)); } catch {}
+    return list;
+  } finally { clearTimeout(timer); }
+}
+
+async function sentences(deck, only = null) {
+  onKey = null;
+  app.innerHTML = `<div class="bar"><button class="plain" id="back">חזרה</button></div>
+    <div class="end"><h1>מכין משפטים</h1><p role="status">רק רגע.</p><div class="track"><i></i></div></div>`;
+  on('#back', home);
+  const here = $('.end');
+  const words = deck.cards.map(c => ({ c, word: english(c) })).filter(x => x.word);
+  const todo = shuffle(only ? words.filter(x => only.includes(x.c)) : words);
+  // קודם מילים שהמשפטים שלהן כבר כאן, כדי להתחיל מיד
+  const local = x => Object.hasOwn(BANK, keyOf(x.word)) || Object.hasOwn(found, keyOf(x.word));
+  todo.sort((a, b) => local(b) - local(a));
+  const feed = { ready: [], left: todo.length, skipped: 0, offline: 0, changed: null };
+  const total = todo.length;
+  let started = false;
+  const start = () => {
+    if (started || !here.isConnected) return;
+    if (feed.ready.length) { started = true; quiz(deck, feed, words); }
+    else if (!feed.left) here.innerHTML = `<h1>אין כאן משפטים</h1><p>${feed.offline
+      ? 'לא הצלחתי להביא משפטים. בדקו את החיבור לאינטרנט ונסו שוב.' : 'לא נמצאו משפטים למילים האלה.'}</p>`;
+  };
+  if (words.length < 2) { here.innerHTML = '<h1>אין כאן משפטים</h1><p>צריך לפחות שתי מילים באנגלית ברשימה.</p>'; return; }
+  let next = 0;
+  const alive = () => here.isConnected || (started && feed.view?.isConnected);
+  const worker = async () => {
+    while (next < todo.length && alive()) {
+      const x = todo[next++], key = keyOf(x.word);
+      try {
+        const list = await lookup(key);
+        if (list.length) { const pick = shuffle(list)[0]; feed.ready.push({ ...x, id: pick.id, cut: cut(pick.text, key) }); }
+        else feed.skipped++;
+      } catch { feed.offline++; feed.skipped++; }
+      feed.left--;
+      if (here.isConnected) here.querySelector('.track i').style.width = (total - feed.left) / total * 100 + '%';
+      start();
+      feed.changed?.();
+    }
+  };
+  worker();
+}
+
+function quiz(deck, feed, words) {
+  const queue = feed.ready;
+  let i = 0, missed = [], picked = false, waiting = false;
+  app.innerHTML = `<div class="bar"><button class="plain" id="back">חזרה</button><span class="grow"></span><button class="plain" id="hint">רמז</button></div>
+    <div class="track"><i></i></div><div class="score"><span id="y"></span><span id="pos"></span><span id="n"></span></div>
+    <p class="skip" hidden></p>
+    <div class="ask"></div>`;
+  on('#back', home);
+  feed.view = $('.ask');
+  const count = () => {
+    const total = queue.length + feed.left;
+    $('.track i').style.width = i / total * 100 + '%';
+    $('#pos').textContent = `${Math.min(i + 1, total)} מתוך ${total}`;
+    $('.skip').hidden = !feed.skipped;
+    $('.skip').textContent = `${feed.skipped === 1 ? 'למילה אחת' : `ל־${feed.skipped} מילים`} לא נמצא משפט, ולכן ${feed.skipped === 1 ? 'היא לא' : 'הן לא'} בתרגול הזה.`;
+  };
+  const advance = () => {
+    if (i < queue.length) { waiting = false; show(); }
+    else if (feed.left) {
+      waiting = true; onKey = null; count(); $('#hint').disabled = true;
+      $('.ask').innerHTML = '<p class="line" role="status">מביא עוד משפטים</p>';
+    } else finish(missed, queue.length, list => sentences(deck, list));
+  };
+  feed.changed = () => {
+    if (!feed.view.isConnected) return;
+    if (waiting) advance(); else count();
+  };
+  const meanings = c => c.t.split(/[/,;]/).map(x => x.replace(/\([^)]*\)/g, '').trim().toLowerCase()).filter(Boolean);
+
+  function show() {
+    picked = false;
+    const x = queue[i], mine = meanings(x.c);
+    const seen = new Set([keyOf(x.word)]);
+    // לא מציעים מילה עם אותו פירוש, כדי שתהיה רק תשובה אחת נכונה
+    const others = shuffle(words).filter(o => {
+      const k = keyOf(o.word);
+      if (seen.has(k) || meanings(o.c).some(m => mine.includes(m))) return false;
+      return seen.add(k);
+    }).slice(0, 3);
+    const options = shuffle([x, ...others]);
+    count();
+    $('#y').textContent = `נכון: ${i - missed.length}`;
+    $('#n').textContent = `טעויות: ${missed.length}`;
+    $('#hint').disabled = false;
+    $('.ask').innerHTML = `<p class="line" dir="ltr" lang="en">${esc(x.cut[0])}<span class="gap" aria-label="מילה חסרה">&nbsp;</span>${esc(x.cut[2])}</p>
+      <div class="opts" dir="ltr">${options.map(o => `<button lang="en">${esc(o.word)}</button>`).join('')}</div>
+      <div class="msg" role="status"></div><button class="main" id="next" hidden>המשך</button>
+      ${x.id ? `<p class="credit"><a href="https://tatoeba.org/en/sentences/show/${x.id}" target="_blank" rel="noopener">המשפט מ־Tatoeba</a>, ברישיון CC BY 2.0 FR</p>` : ''}`;
+    const buttons = [...app.querySelectorAll('.opts button')];
+    const choose = n => {
+      if (picked || !options[n]) return;
+      picked = true;
+      const ok = options[n] === x;
+      if (!ok) { missed.push(x.c); buttons[n].classList.add('bad'); }
+      buttons[options.indexOf(x)].classList.add('good');
+      buttons.forEach(b => b.disabled = true);
+      const gap = $('.gap');
+      gap.textContent = x.cut[1]; gap.removeAttribute('aria-label'); gap.classList.add('full');
+      $('.msg').innerHTML = `${ok ? 'נכון!' : 'לא הפעם.'} <b dir="ltr">${esc(x.word)}</b>: <span dir="auto">${esc(x.word && x.c.w.includes(x.word) ? x.c.t : x.c.w)}</span>`;
+      $('#hint').disabled = true;
+      $('#next').hidden = false; $('#next').focus();
+    };
+    buttons.forEach((b, n) => b.onclick = () => choose(n));
+    on('#next', () => { i++; advance(); });
+    onKey = e => { if (/^[1-4]$/.test(e.key)) choose(e.key - 1); };
+  }
+  on('#hint', () => {
+    const { c, word } = queue[i];
+    $('.msg').textContent = 'הפירוש של המילה החסרה: ' + (c.w.includes(word) ? c.t : c.w);
+  });
   show();
 }
 
