@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>כרטיסיות מילים</title>
+<meta name="description" content="כותבים מילים ותרגומים, הופכים כרטיסים ומחליקים ימינה או שמאלה.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light;
+  --bg:light-dark(#fff,#08090c);--ink:light-dark(#0a0b0f,#fff);
+  --card:light-dark(#e8efff,#141c33);--front:#1455f5;--back:light-dark(#0a0b0f,#fff);--backink:light-dark(#fff,#0a0b0f);
+  --line:light-dark(#0a0b0f26,#ffffff33);--under:light-dark(#a9c1ff,#173a96)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,Arial,sans-serif;overflow-x:clip}
+main{max-width:760px;min-height:100%;margin:auto;padding:24px 16px 40px;display:flex;flex-direction:column}
+h1{font-size:clamp(34px,8vw,50px);line-height:1.05;font-weight:800;margin:12px 0 8px}
+h2{font-size:22px;line-height:1.2;margin:0}
+p{margin:0 0 20px}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;padding:8px 20px;border:2px solid var(--ink);border-radius:14px;background:transparent;font-weight:700;cursor:pointer;transition:transform .15s}
+button:active{transform:scale(.94)}
+button:disabled{opacity:.35;cursor:default}
+button.main{background:var(--front);border-color:var(--front);color:#fff}
+button.plain{border-color:transparent;padding-inline:8px}
+@media(max-width:480px){.bar:has(#undo){gap:0;justify-content:space-between}.bar:has(#undo) .grow{display:none}.bar:has(#undo) button{font-size:15px;padding-inline:6px}}
+:focus-visible{outline:3px solid light-dark(#0a0b0f,#8fb0ff);outline-offset:3px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grow{flex:1}
+
+/* רשימות */
+.decks{display:grid;gap:14px;margin:8px 0 24px}
+.deck{background:var(--card);border-radius:20px;padding:20px;animation:rise .45s backwards}
+.deck p{margin:4px 0 14px}
+
+/* עריכה */
+.name{width:100%;font-size:26px;font-weight:700;background:transparent;border:0;border-bottom:3px solid var(--ink);padding:8px 0;margin-bottom:16px;border-radius:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;margin-bottom:8px;animation:rise .25s backwards}
+.row input{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
+.row button{padding:0;border:0;font-size:24px;min-height:44px}
+.heads{font-weight:700;margin-bottom:4px}
+.msg{min-height:1.5em;font-weight:500;margin:10px 0}
+
+/* תרגול */
+.track{height:12px;border-radius:9px;background:var(--line);overflow:hidden;margin:14px 0 10px}
+.track i{display:block;height:100%;width:0;background:var(--front);border-radius:9px;transition:width .4s cubic-bezier(.3,1.6,.5,1)}
+.score{display:flex;justify-content:space-between;font-weight:700}
+.pile{position:relative;flex:1;min-height:300px;max-height:460px;width:100%;max-width:440px;margin:26px auto 30px;perspective:1400px}
+.under{position:absolute;inset:0;border-radius:28px;background:var(--under);border:2px solid var(--bg)}
+.under.a{transform:rotate(3deg) translateY(8px)}.under.b{transform:rotate(-4deg) translateY(12px)}
+.card{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;z-index:2;perspective:1400px;border-radius:28px}
+.card:active{cursor:grabbing}
+.in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.3,1.4,.5,1)}
+.flip .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:28px;background:var(--front);color:#fff;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:grid;place-content:center;text-align:center;padding:28px;box-shadow:0 14px 0 #0000001f;overflow:hidden}
+.face b{font-size:clamp(28px,8vw,48px);line-height:1.15;font-weight:800;overflow-wrap:anywhere}
+.face small{position:absolute;inset:auto 0 20px;font-size:15px}
+.rear{transform:rotateY(180deg);background:var(--back);color:var(--backink)}
+.stamp{position:absolute;top:26px;z-index:3;padding:6px 16px;border-radius:12px;font-size:22px;font-weight:800;opacity:0;pointer-events:none}
+.stamp.y{left:24px;background:#fff;color:#1455f5;box-shadow:0 0 0 3px #1455f5;transform:rotate(-12deg)}
+.stamp.n{right:24px;background:#0a0b0f;color:#fff;box-shadow:0 0 0 3px #fff;transform:rotate(12deg)}
+.answers{display:flex;gap:12px;justify-content:center}
+.answers button{flex:1;max-width:210px;min-height:60px;border:0}
+.yes{background:var(--front);color:#fff}.no{background:var(--ink);color:var(--bg)}
+
+/* סיום */
+.end{margin:auto;text-align:center;width:100%}
+.big{font-size:clamp(80px,26vw,150px);line-height:1;font-weight:800;animation:pop .7s cubic-bezier(.3,1.7,.5,1)}
+.end .bar{justify-content:center}
+.missed{list-style:none;padding:0;margin:0 auto 24px;max-width:480px;text-align:start}
+.missed li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:2px solid var(--line);overflow-wrap:anywhere}
+.bit{position:fixed;top:-20px;width:11px;height:18px;border-radius:3px;pointer-events:none;z-index:9}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes pop{from{opacity:0;transform:scale(.3) rotate(-8deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+{
+const KEY = 'word-cards-v1';
+const app = document.getElementById('app');
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const $ = s => app.querySelector(s);
+const on = (s, f) => $(s).addEventListener('click', f);
+const wordCount = n => n === 1 ? 'מילה אחת' : `${n} מילים`;
+
+let decks, saveFailed = false, onKey = null;
+try { decks = JSON.parse(localStorage.getItem(KEY)); } catch {}
+if (!Array.isArray(decks)) decks = [{ id: newId(), name: 'אנגלית: רשימה לדוגמה', cards: [
+  ['butterfly', 'פרפר'], ['journey', 'מסע'], ['brave', 'אמיץ'], ['whisper', 'לחישה'], ['curious', 'סקרן'], ['thunder', 'רעם']
+].map(([w, t]) => ({ w, t })) }];
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(decks)); saveFailed = false; }
+  catch { saveFailed = true; }
+}
+
+function home() {
+  onKey = null;
+  app.innerHTML = `<h1>כרטיסיות מילים</h1><p>כותבים רשימה, הופכים כרטיסים ומחליקים.</p>
+    ${saveFailed ? '<p role="alert">הדפדפן חוסם שמירה, ולכן הרשימות יימחקו כשתסגרו את הדף.</p>' : ''}
+    <div class="decks">${decks.map((d, i) => {
+      const done = d.cards.filter(c => c.k).length;
+      return `<section class="deck" style="animation-delay:${Math.min(i, 8) * 60}ms"><h2 dir="auto">${esc(d.name)}</h2>
+        <p>${wordCount(d.cards.length)}${done ? `, ${done} כבר ידועות` : ''}</p>
+        <div class="bar"><button class="main" data-go="${i}">תרגול</button><button data-edit="${i}">עריכה</button></div></section>`;
+    }).join('') || '<p>עדיין אין רשימות. צרו את הראשונה.</p>'}</div>
+    <div><button class="main" id="new">רשימה חדשה</button></div>`;
+  on('#new', () => edit(null));
+  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const d = decks[b.dataset.go]; study(d, d.cards); });
+  app.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => edit(decks[b.dataset.edit]));
+}
+
+// מפצל שורה מודבקת: טאב, סימן שווה, נקודתיים, פסיק או מקף עם רווחים
+function split(line) {
+  const m = line.match(/^(.+?)(?:\t+|\s+[-–—]\s+|\s*[=:;,]\s*)(.+)$/);
+  return m ? [m[1].trim(), m[2].trim()] : [line.trim(), ''];
+}
+
+function edit(deck) {
+  onKey = null;
+  app.innerHTML = `<div class="bar"><button class="plain" id="back">ביטול</button><span class="grow"></span>
+      ${deck ? '<button class="plain" id="del">מחיקת הרשימה</button>' : ''}</div>
+    <h1>${deck ? 'עריכת רשימה' : 'רשימה חדשה'}</h1>
+    <p>אפשר גם להדביק רשימה שלמה, שורה לכל מילה, למשל: apple - תפוח</p>
+    <input class="name" id="name" aria-label="שם הרשימה" placeholder="שם הרשימה" dir="auto" value="${esc(deck?.name ?? '')}">
+    <div class="row heads"><span>מילה</span><span>תרגום</span></div><div id="rows"></div>
+    <div class="msg" role="status"></div>
+    <div class="bar"><button id="add">הוספת מילה</button><button class="main" id="save">שמירת הרשימה</button></div>`;
+  const rows = $('#rows');
+
+  const add = (w = '', t = '', card = null, before = null) => {
+    const r = document.createElement('div');
+    r.className = 'row';
+    r.card = card;
+    r.innerHTML = `<input aria-label="מילה" dir="auto" autocapitalize="off"><input aria-label="תרגום" dir="auto"><button aria-label="הסרת המילה">×</button>`;
+    const [a, b] = r.querySelectorAll('input');
+    a.value = w; b.value = t;
+    r.querySelector('button').onclick = () => { r.remove(); if (!rows.children.length) add(); };
+    a.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); b.focus(); } };
+    b.onkeydown = e => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      (r.nextElementSibling || add()).querySelector('input').focus();
+    };
+    r.onpaste = e => {
+      const lines = e.clipboardData.getData('text').split(/\r?\n/).filter(x => x.trim());
+      if (lines.length < 2 && !lines[0]?.includes('\t')) return;
+      e.preventDefault();
+      lines.forEach(l => add(...split(l), null, r));
+      if (!a.value && !b.value) r.remove();
+      $('.msg').textContent = `נוספו ${wordCount(lines.length)}.`;
+    };
+    rows.insertBefore(r, before);
+    return r;
+  };
+
+  (deck?.cards ?? []).forEach(c => add(c.w, c.t, c));
+  if (!deck) for (let i = 0; i < 4; i++) add();
+  on('#add', () => add().querySelector('input').focus());
+  on('#back', home);
+  if (deck) on('#del', e => {
+    if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'ללחוץ שוב כדי למחוק'; return; }
+    decks = decks.filter(d => d !== deck); save(); home();
+  });
+  on('#save', () => {
+    const cards = [];
+    for (const r of rows.children) {
+      const [w, t] = [...r.querySelectorAll('input')].map(i => i.value.trim());
+      if (!w && !t) continue;
+      if (!w || !t) {
+        $('.msg').textContent = 'חסרים מילה או תרגום באחת השורות.';
+        r.querySelectorAll('input')[w ? 1 : 0].focus();
+        return;
+      }
+      const same = r.card && r.card.w === w && r.card.t === t;
+      cards.push({ w, t, k: same ? r.card.k : undefined });
+    }
+    if (!cards.length) { $('.msg').textContent = 'כתבו לפחות מילה אחת ותרגום.'; return; }
+    const name = $('#name').value.trim() || 'רשימה ללא שם';
+    if (deck) Object.assign(deck, { name, cards }); else decks.unshift({ id: newId(), name, cards });
+    save(); home();
+  });
+  if (!deck) $('#name').focus();
+}
+
+function study(deck, list, swap = false) {
+  let queue = [...list], i = 0, past = [], card;
+  app.innerHTML = `<div class="bar"><button class="plain" id="back">חזרה</button><span class="grow"></span>
+      <button class="plain" id="mix">ערבוב</button><button class="plain" id="swap">החלפת צד</button><button class="plain" id="undo">ביטול צעד</button></div>
+    <div class="track"><i></i></div>
+    <div class="score"><span id="y"></span><span id="pos"></span><span id="n"></span></div>
+    <div class="pile"><div class="under b"></div><div class="under a"></div></div>
+    <div class="answers"><button class="yes">ידעתי</button><button class="no">לא ידעתי</button></div>`;
+  const pile = $('.pile');
+
+  function show(from = 0) {
+    const c = queue[i], known = past.filter(p => p.ok).length, left = queue.length - i;
+    $('.track i').style.width = i / queue.length * 100 + '%';
+    $('#y').textContent = `ידעתי: ${known}`;
+    $('#n').textContent = `לא ידעתי: ${past.length - known}`;
+    $('#pos').textContent = `${i + 1} מתוך ${queue.length}`;
+    $('#undo').disabled = !i;
+    $('.under.a').hidden = left < 2; $('.under.b').hidden = left < 3;
+    const [front, rear] = swap ? [c.t, c.w] : [c.w, c.t];
+    card = document.createElement('div');
+    card.className = 'card'; card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `${front}. לחיצה מציגה את התרגום`);
+    card.innerHTML = `<div class="in"><div class="face"><b dir="auto">${esc(front)}</b><small>לחצו כדי להפוך</small></div>
+      <div class="face rear" aria-hidden="true"><b dir="auto">${esc(rear)}</b></div></div>
+      <span class="stamp y" aria-hidden="true">ידעתי</span><span class="stamp n" aria-hidden="true">לא ידעתי</span>`;
+    card.words = [front, rear];
+    drag(card);
+    pile.append(card);
+    if (!calm) card.animate(from
+      ? [{ transform: `translateX(${from * 120}%) rotate(${from * 25}deg)` }, { transform: 'none' }]
+      : [{ transform: 'scale(.9) translateY(20px)', opacity: .4 }, { transform: 'none', opacity: 1 }],
+      { duration: 350, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+  }
+
+  function flip() {
+    const open = card.classList.toggle('flip');
+    const faces = card.querySelectorAll('.face');
+    faces[0].setAttribute('aria-hidden', open); faces[1].setAttribute('aria-hidden', !open);
+    card.setAttribute('aria-label', open ? `תרגום: ${card.words[1]}` : `${card.words[0]}. לחיצה מציגה את התרגום`);
+  }
+
+  function answer(ok) {
+    if (i >= queue.length) return;
+    const c = queue[i], old = card, dir = ok ? 1 : -1, focused = document.activeElement === old;
+    past.push({ ok, was: c.k }); c.k = ok; save(); i++;
+    old.style.pointerEvents = 'none'; old.style.zIndex = 5;
+    old.querySelector(ok ? '.y' : '.n').style.opacity = 1;
+    if (calm) old.remove();
+    else old.animate([{ transform: old.style.transform || 'none' },
+      { transform: `translate(${dir * (innerWidth / 2 + 420)}px,-50px) rotate(${dir * 38}deg)` }],
+      { duration: 420, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' }).onfinish = () => old.remove();
+    if (i < queue.length) { show(); if (focused) card.focus(); }
+    else { onKey = null; $('.answers').inert = true; $('.track i').style.width = '100%';
+      const here = pile; setTimeout(() => { if (here.isConnected) finish(); }, calm ? 0 : 450); }
+  }
+
+  function drag(el) {
+    let x0, y0, dx = 0, dy = 0, t0, active = false;
+    el.onpointerdown = e => {
+      if (e.button) return;
+      active = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; t0 = e.timeStamp;
+      el.setPointerCapture(e.pointerId); el.style.transition = 'none';
+    };
+    el.onpointermove = e => {
+      if (!active) return;
+      dx = e.clientX - x0; dy = e.clientY - y0;
+      el.style.transform = `translate(${dx}px,${dy * .35}px) rotate(${dx / 16}deg)`;
+      el.querySelector('.y').style.opacity = Math.max(0, Math.min(1, dx / 90));
+      el.querySelector('.n').style.opacity = Math.max(0, Math.min(1, -dx / 90));
+    };
+    const reset = () => {
+      el.style.transition = 'transform .4s cubic-bezier(.3,1.7,.5,1)'; el.style.transform = '';
+      el.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0);
+    };
+    el.onpointerup = e => {
+      if (!active) return;
+      active = false;
+      const fast = Math.abs(dx) / Math.max(1, e.timeStamp - t0) > .6 && Math.abs(dx) > 35;
+      if (Math.abs(dx) > 100 || fast) return answer(dx > 0);
+      const tap = Math.hypot(dx, dy) < 8;
+      reset();
+      if (tap) flip();
+    };
+    el.onpointercancel = () => { active = false; reset(); };
+  }
+
+  function finish() {
+    const missed = queue.filter((c, n) => !past[n].ok), good = queue.length - missed.length;
+    app.innerHTML = `<div class="end"><div class="big">${Math.round(good / queue.length * 100)}%</div>
+      <h1>${missed.length ? 'סיימתם את הסיבוב' : 'ידעתם הכול'}</h1><p>ידעתם ${good} מתוך ${queue.length}.</p>
+      ${missed.length ? `<ul class="missed">${missed.map(c => `<li><b dir="auto">${esc(c.w)}</b><span dir="auto">${esc(c.t)}</span></li>`).join('')}</ul>` : ''}
+      <div class="bar">${missed.length ? '<button class="main" id="again">תרגול מה שלא ידעתי</button>' : ''}
+      <button id="all">כל הרשימה מחדש</button><button class="plain" id="back">לכל הרשימות</button></div></div>`;
+    if (missed.length) on('#again', () => study(deck, missed, swap));
+    on('#all', () => study(deck, deck.cards, swap));
+    on('#back', home);
+    if (!missed.length) confetti();
+  }
+
+  on('#back', home);
+  on('.yes', () => answer(true)); on('.no', () => answer(false));
+  on('#swap', () => { if (i < queue.length) { swap = !swap; card.remove(); show(); } });
+  on('#mix', () => {
+    if (i >= queue.length) return;
+    for (let a = queue.length - 1; a > i; a--) { const b = i + Math.floor(Math.random() * (a - i + 1)); [queue[a], queue[b]] = [queue[b], queue[a]]; }
+    card.remove(); show();
+  });
+  on('#undo', () => {
+    if (!i || i >= queue.length) return;
+    const p = past.pop(); i--; queue[i].k = p.was; save(); card.remove(); show(p.ok ? 1 : -1);
+  });
+  onKey = e => {
+    if (e.key === 'ArrowRight') answer(true);
+    else if (e.key === 'ArrowLeft') answer(false);
+    else if ((e.key === ' ' || e.key === 'Enter') && e.target.tagName !== 'BUTTON') flip();
+    else return;
+    e.preventDefault();
+  };
+  show();
+}
+
+function confetti() {
+  if (calm) return;
+  const colors = ['#1455f5', '#0a0b0f', '#8fb0ff', '#ffffff', '#4b7dff'];
+  for (let n = 0; n < 90; n++) {
+    const b = document.createElement('i');
+    b.className = 'bit'; b.style.left = Math.random() * 100 + 'vw'; b.style.background = colors[n % 5];
+    document.body.append(b);
+    b.animate([{ transform: 'none' }, { transform: `translate(${Math.random() * 200 - 100}px,${innerHeight + 60}px) rotate(${Math.random() * 1400 - 700}deg)` }],
+      { duration: 1600 + Math.random() * 1800, delay: Math.random() * 500, easing: 'cubic-bezier(.2,.5,.6,1)', fill: 'forwards' }).onfinish = () => b.remove();
+  }
+}
+
+document.addEventListener('keydown', e => { if (onKey && !e.repeat) onKey(e); });
+home();
+}
+</script>
+</body>
+</html>
